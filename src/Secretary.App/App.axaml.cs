@@ -211,7 +211,12 @@ public partial class App : Application
 
         var capture = TryCapture(captureRegion);
 
-        var modal = new SecretaryModal(_settings, capture);
+        // Only constructed when the user has opted in — the extractor is the transmission path.
+        var extractor = _settings.SendCapturesToApi
+            ? new ClaudeCodeDetailExtractor(_settings)
+            : null;
+
+        var modal = new SecretaryModal(_settings, capture, extractor);
         _openModal = modal;
         modal.Closed += (_, _) => _openModal = null;
 

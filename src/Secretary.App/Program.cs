@@ -13,7 +13,8 @@ internal static class Program
     {
         // Headless diagnostics: --selftest exercises the platform layer (monitors, hotkey
         // availability, framebuffer capture) and exits, without creating any window.
-        if (args.Contains("--selftest", StringComparer.OrdinalIgnoreCase))
+        if (args.Contains("--selftest", StringComparer.OrdinalIgnoreCase)
+            || args.Contains("--selftest-extract", StringComparer.OrdinalIgnoreCase))
             return SelfTest.Run(args);
 
         try

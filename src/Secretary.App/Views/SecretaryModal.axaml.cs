@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -24,6 +25,8 @@ public partial class SecretaryModal : Window
     private readonly SecretarySettings _settings;
     private readonly NoteWriter _writer;
     private readonly byte[]? _capturePng;
+    private readonly IDetailExtractor? _extractor;
+    private readonly CancellationTokenSource _extractionCts = new();
 
     private NoteTarget _target = NoteTarget.DailyNote;
     private Step _step = Step.Action;
@@ -36,13 +39,17 @@ public partial class SecretaryModal : Window
         !string.IsNullOrWhiteSpace(_settings.VaultRoot) && Directory.Exists(_settings.VaultRoot);
 
     /// <summary>Parameterless ctor exists only for the XAML designer.</summary>
-    public SecretaryModal() : this(new SecretarySettings(), null) { }
+    public SecretaryModal() : this(new SecretarySettings(), null, null) { }
 
-    public SecretaryModal(SecretarySettings settings, byte[]? capturePng)
+    public SecretaryModal(SecretarySettings settings, byte[]? capturePng, IDetailExtractor? extractor)
     {
         _settings = settings;
         _capturePng = capturePng;
+        _extractor = extractor;
         _writer = new NoteWriter(settings);
+
+        // An extraction in flight must not outlive the window it was going to populate.
+        Closed += (_, _) => _extractionCts.Cancel();
 
         InitializeComponent();
 
@@ -117,10 +124,94 @@ public partial class SecretaryModal : Window
             CapturePanel.IsVisible = true;
         }
 
-        ComposeHint.Text =
-            "The capture is shown for your reference only — v1 never sends it anywhere. "
-            + "Type what you want recorded.";
+        var willExtract = _settings.SendCapturesToApi && _extractor is not null;
+
+        ComposeHint.Text = willExtract
+            ? "Type what you want recorded. Suggestions from the screenshot will appear above "
+              + "when they are ready — you do not need to wait for them."
+            : "The capture is shown for your reference only and is not sent anywhere. "
+              + "Turn on AI suggestions in Settings if you want it read for you.";
+
         Show(Step.Compose);
+
+        // Deliberately not awaited: the user should be typing immediately, and chips are a
+        // convenience that can land seconds later or never.
+        if (willExtract)
+            _ = StartExtractionAsync();
+    }
+
+    /// <summary>
+    /// Runs extraction in the background and shows whatever chips come back.
+    /// </summary>
+    /// <remarks>
+    /// Every failure path ends in "no chips shown" rather than an error: the modal's job is to
+    /// capture a thought, and it must not surface plumbing problems to someone mid-sentence. The
+    /// raw failure is available via <c>--selftest-extract</c>.
+    /// </remarks>
+    private async Task StartExtractionAsync()
+    {
+        if (_extractor is null || _capturePng is null)
+            return;
+
+        ChipsPanel.IsVisible = true;
+        ChipsHeader.Text = "Reading the screenshot…";
+
+        try
+        {
+            var chips = await _extractor.ExtractAsync(_capturePng, _extractionCts.Token);
+
+            if (_extractionCts.IsCancellationRequested)
+                return;
+
+            if (chips.Count == 0)
+            {
+                ChipsPanel.IsVisible = false;
+                return;
+            }
+
+            ChipsHeader.Text = "On screen now — click to insert:";
+            ChipsList.ItemsSource = chips.Select(BuildChipButton).ToList();
+        }
+        catch (OperationCanceledException)
+        {
+            // The modal closed while extraction was in flight.
+        }
+        catch (Exception)
+        {
+            ChipsPanel.IsVisible = false;
+        }
+    }
+
+    /// <summary>
+    /// Builds a chip button. Clicking appends the chip's text to the body on its own line rather
+    /// than replacing what has been typed — the user's own words are the point, the chip is
+    /// supporting detail.
+    /// </summary>
+    private Button BuildChipButton(DetailChip chip)
+    {
+        var button = new Button
+        {
+            Content = "+ " + chip.Label,
+            Margin = new Thickness(0, 0, 6, 6),
+            Padding = new Thickness(10, 5),
+            FontSize = 12
+        };
+
+        ToolTip.SetTip(button, chip.Text);
+
+        button.Click += (_, _) =>
+        {
+            var existing = BodyBox.Text ?? "";
+            BodyBox.Text = existing.Length == 0
+                ? chip.Text
+                : existing.TrimEnd() + "\n" + chip.Text;
+
+            button.IsEnabled = false;   // inserted once; clicking again would duplicate it
+            BodyBox.Focus();
+            BodyBox.CaretIndex = BodyBox.Text.Length;
+        };
+
+        return button;
     }
 
     private async void OnChooseClipboard(object? sender, RoutedEventArgs e)

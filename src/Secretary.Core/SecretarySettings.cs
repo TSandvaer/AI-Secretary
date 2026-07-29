@@ -57,10 +57,47 @@ public sealed class SecretarySettings
     public CaptureScope CaptureScope { get; set; } = CaptureScope.ForegroundWindow;
 
     /// <summary>
-    /// Master switch for sending a capture off the machine. Hard-off in v1 — the capture path
-    /// is built and provable locally, and transmission is a separate, later decision.
+    /// Master switch for sending a capture off the machine so a model can extract detail chips
+    /// from it. Ships off.
     /// </summary>
+    /// <remarks>
+    /// This is the only setting in the app that causes data to leave the machine. Everything else
+    /// — capture, preview, note writing — is local. It is off by default because a screen on a
+    /// work machine can show customer data, and transmitting that to a third-party model is a
+    /// data-protection decision rather than a convenience toggle.
+    /// </remarks>
     public bool SendCapturesToApi { get; set; } = false;
+
+    /// <summary>
+    /// Optional full path to the Claude Code executable. Blank auto-detects: <c>~/.local/bin</c>
+    /// first, then PATH.
+    /// </summary>
+    public string ClaudeCliPath { get; set; } = "";
+
+    /// <summary>
+    /// Argument template for the extraction call. <c>{prompt}</c> is replaced with the generated
+    /// prompt; every other token is passed through as a separate argument.
+    /// </summary>
+    /// <remarks>
+    /// Exposed as a setting rather than hard-coded because the CLI's flags are the part of this
+    /// integration most likely to need adjusting — a rename or an added requirement upstream
+    /// should be a config edit, not a rebuild. Run <c>--selftest-extract</c> to see the exact
+    /// command used and the raw response.
+    /// </remarks>
+    public string ClaudeCliArguments { get; set; } = DefaultClaudeCliArguments;
+
+    /// <summary>
+    /// Print mode, pinned to Sonnet, with only the file-reading tool allowed — the extraction
+    /// needs to read one image and nothing else.
+    /// </summary>
+    public const string DefaultClaudeCliArguments = "-p {prompt} --model sonnet --allowedTools Read";
+
+    /// <summary>How long to wait for an extraction before abandoning it.</summary>
+    /// <remarks>
+    /// Generous, because Claude Code boots a whole agent environment per invocation. Extraction
+    /// runs alongside the user typing, so a slow answer costs nothing but a late chip.
+    /// </remarks>
+    public int ExtractionTimeoutSeconds { get; set; } = 45;
 
     /// <summary>Launch the tray app at login.</summary>
     public bool RunAtStartup { get; set; } = true;

@@ -18,11 +18,13 @@ publish/
 coverage*.xml
 *.trx
 
-# Claude Code working state.
-# Excluded deliberately, not incidentally: the working-state files record absolute vault paths,
-# machine specifics and notes about whatever happened to be on screen. None of that belongs in a
-# shared history.
-.claude/
+# Claude Code configuration is intentionally COMMITTED — the advisor agent, the hooks and the
+# project instructions are part of how this repo is worked on, and are worth sharing.
+# Only the transient working state is excluded: it records absolute vault paths, machine
+# specifics and notes about whatever happened to be on screen.
+.claude/goal-loop/
+.claude/settings.local.json
+.claude/*.lock
 
 # OS noise
 Thumbs.db

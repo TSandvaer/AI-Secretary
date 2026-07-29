@@ -35,6 +35,11 @@ public static class SelfTest
         if (OperatingSystem.IsWindows())
             AttachConsole(ATTACH_PARENT_PROCESS);
 
+        // Extraction is slow, needs the Claude Code CLI, and sends a capture off the machine, so
+        // it is a separate opt-in diagnostic rather than part of the routine health check.
+        if (args.Contains("--selftest-extract", StringComparer.OrdinalIgnoreCase))
+            return RunExtractionProbe();
+
         var failures = 0;
         var verbose = args.Contains("--verbose", StringComparer.OrdinalIgnoreCase);
 
@@ -197,6 +202,100 @@ public static class SelfTest
             Report(false, "capture", $"{ex.GetType().Name}: {ex.Message}");
             return 1;
         }
+    }
+
+    /// <summary>
+    /// End-to-end probe of chip extraction: captures a screen, invokes the Claude Code CLI, and
+    /// prints the exact command, the raw response and the parsed chips.
+    /// </summary>
+    /// <remarks>
+    /// Exists because the CLI invocation is the one part of this app that cannot be verified by a
+    /// unit test or a compile — the flags, the working-directory rules for file reads, and the
+    /// shape of the response are all things you can only learn by running it. Printing the raw
+    /// stdout/stderr means a wrong flag is a five-second diagnosis instead of a guess.
+    ///
+    /// This sends a capture off the machine, so it refuses to run unless the user has opted in.
+    /// </remarks>
+    private static int RunExtractionProbe()
+    {
+        Console.WriteLine("Secretary extraction probe");
+        Console.WriteLine("==========================");
+
+        var settings = new SettingsStore().Load();
+
+        if (!settings.SendCapturesToApi)
+        {
+            Console.WriteLine("REFUSED  AI suggestions are switched off.");
+            Console.WriteLine("         Enable \"Let a model read my captures\" in Settings first.");
+            Console.WriteLine("         This probe transmits a screenshot, so it will not run without that.");
+            return 1;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.WriteLine("SKIP     capture is Windows-only");
+            return 0;
+        }
+
+        var extractor = new ClaudeCodeDetailExtractor(settings);
+
+        var cli = extractor.ResolveCliPath();
+        Console.WriteLine($"cli              : {cli ?? "NOT FOUND"}");
+        Console.WriteLine($"args template    : {(string.IsNullOrWhiteSpace(settings.ClaudeCliArguments) ? SecretarySettings.DefaultClaudeCliArguments : settings.ClaudeCliArguments)}");
+        Console.WriteLine($"timeout          : {settings.ExtractionTimeoutSeconds}s");
+        Console.WriteLine($"capture scope    : {settings.CaptureScope}");
+        Console.WriteLine();
+
+        if (cli is null)
+            return 1;
+
+        var png = CaptureForProbe(settings);
+        if (png.Length == 0)
+        {
+            Console.WriteLine("FAIL     could not capture anything to send");
+            return 1;
+        }
+
+        Console.WriteLine($"captured         : {png.Length / 1024:N0} KB — sending now, this takes a while…");
+        Console.WriteLine();
+
+        var stopwatch = Stopwatch.StartNew();
+        var chips = extractor.ExtractAsync(png, CancellationToken.None).GetAwaiter().GetResult();
+        stopwatch.Stop();
+
+        Console.WriteLine($"elapsed          : {stopwatch.Elapsed.TotalSeconds:F1}s");
+        Console.WriteLine($"chips parsed     : {chips.Count}");
+        foreach (var chip in chips)
+            Console.WriteLine($"   [{chip.Label}] -> {chip.Text}");
+
+        Console.WriteLine();
+        Console.WriteLine("--- raw diagnostics ---");
+        Console.WriteLine(extractor.LastDiagnostics);
+
+        var ok = chips.Count > 0;
+        Console.WriteLine();
+        Console.WriteLine(ok
+            ? "EXTRACTION PASS"
+            : "EXTRACTION FAIL — see the raw diagnostics above for the CLI's own output");
+        return ok ? 0 : 1;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static byte[] CaptureForProbe(SecretarySettings settings)
+    {
+        var provider = new WindowsScreenInfoProvider();
+        var screens = provider.GetScreens();
+        if (screens.Count == 0)
+            return [];
+
+        var index = ScreenSelector.IndexOfScreenFor(provider.GetForegroundWindowRect(), screens);
+        var screen = screens[index >= 0 ? index : 0];
+
+        var region = settings.CaptureScope == CaptureScope.ForegroundWindow
+            ? ScreenSelector.ClampTo(provider.GetForegroundWindowRect(), screen)
+            : screen;
+
+        return new WindowsScreenCapture().CapturePng(region);
     }
 
     private static void Report(bool ok, string label, string detail) =>

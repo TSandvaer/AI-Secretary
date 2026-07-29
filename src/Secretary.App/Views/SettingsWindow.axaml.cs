@@ -34,8 +34,15 @@ public partial class SettingsWindow : Window
         RunAtStartupBox.IsChecked = _settings.RunAtStartup;
         CaptureScopeBox.SelectedIndex = _settings.CaptureScope == CaptureScope.ForegroundWindow ? 1 : 0;
 
+        SendCapturesBox.IsChecked = _settings.SendCapturesToApi;
+        ClaudeCliPathBox.Text = _settings.ClaudeCliPath;
+
         CaptureScopeBox.SelectionChanged += (_, _) => UpdateCaptureScopeHint();
         UpdateCaptureScopeHint();
+
+        SendCapturesBox.IsCheckedChanged += (_, _) => UpdateTransmissionNotice();
+        ClaudeCliPathBox.TextChanged += (_, _) => UpdateTransmissionNotice();
+        UpdateTransmissionNotice();
 
         VaultRootBox.TextChanged += (_, _) => Revalidate();
         DailyFolderBox.TextChanged += (_, _) => Revalidate();
@@ -62,6 +69,48 @@ public partial class SettingsWindow : Window
               + "2576px limit that vision models downscale to, so text stays readable."
             : "Captures everything on the monitor. On an ultrawide this gets downscaled hard "
               + "before a model sees it, which makes small text unreadable.";
+
+    /// <summary>
+    /// Keeps the warning honest in both directions.
+    /// </summary>
+    /// <remarks>
+    /// The off state gets a reassurance; the on state gets an explicit statement that screen
+    /// contents will be transmitted, including customer data if it happens to be on screen. A
+    /// checkbox whose consequence is only described when it is off would be a misleading control.
+    /// </remarks>
+    private void UpdateTransmissionNotice()
+    {
+        var on = SendCapturesBox.IsChecked ?? false;
+
+        CliPanel.IsVisible = on;
+
+        TransmissionTitle.Text = on
+            ? "Captures will be sent off this machine."
+            : "Captures never leave this machine.";
+
+        TransmissionBody.Text = on
+            ? "When you pick \"detail from current screen\", the screenshot is sent to Claude so it "
+              + "can suggest details. Whatever is on screen goes with it, including any customer "
+              + "data. If this is a work machine, make sure that is covered by your employer's "
+              + "agreement — it is a data-protection question, not just a setting."
+            : "Screenshots are shown in the modal for reference and then discarded. Nothing is "
+              + "transmitted anywhere.";
+
+        if (!on)
+            return;
+
+        // Probe against the path currently typed in the box, not the saved one, so the status
+        // reflects what the user is editing rather than what they last committed.
+        var probe = _settings.Clone();
+        probe.ClaudeCliPath = ClaudeCliPathBox.Text ?? "";
+
+        var cli = new ClaudeCodeDetailExtractor(probe).ResolveCliPath();
+        CliStatus.Text = cli is null
+            ? "Claude Code not found — suggestions will be skipped. Set the path above."
+            : $"Found: {cli}";
+        CliStatus.Foreground = new SolidColorBrush(
+            cli is null ? Color.Parse("#E5534B") : Color.Parse("#3FB950"));
+    }
 
     private void Revalidate()
     {
@@ -115,6 +164,8 @@ public partial class SettingsWindow : Window
         _settings.CaptureScope = CaptureScopeBox.SelectedIndex == 1
             ? CaptureScope.ForegroundWindow
             : CaptureScope.Screen;
+        _settings.SendCapturesToApi = SendCapturesBox.IsChecked ?? false;
+        _settings.ClaudeCliPath = (ClaudeCliPathBox.Text ?? "").Trim();
         _settings.UseClipboardHistory = ClipboardHistoryBox.IsChecked ?? false;
         _settings.RunAtStartup = RunAtStartupBox.IsChecked ?? true;
 

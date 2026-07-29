@@ -67,14 +67,26 @@
                 Content="Use Windows clipboard history (Win+V) instead of the current clipboard"/>
       <TextBlock x:Name="ClipboardHistoryStatus" FontSize="11" Opacity="0.7" TextWrapping="Wrap"/>
 
-      <Border Background="#20FFAA00" CornerRadius="6" Padding="12">
+      <Separator/>
+      <TextBlock Text="AI suggestions" FontWeight="SemiBold" FontSize="14"/>
+
+      <CheckBox x:Name="SendCapturesBox"
+                Content="Let a model read my captures and suggest details"/>
+
+      <Border x:Name="TransmissionNotice" Background="#20FFAA00" CornerRadius="6" Padding="12">
         <StackPanel Spacing="4">
-          <TextBlock Text="Captures never leave this machine in this version."
-                     FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
-          <TextBlock FontSize="11" TextWrapping="Wrap" Opacity="0.85"
-                     Text="Screenshots are shown in the modal for reference and then discarded. Sending them to an AI model is a separate, later step that stays off until it is explicitly enabled."/>
+          <TextBlock x:Name="TransmissionTitle" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="TransmissionBody" FontSize="11" TextWrapping="Wrap" Opacity="0.85"/>
         </StackPanel>
       </Border>
+
+      <StackPanel x:Name="CliPanel" Spacing="4">
+        <TextBlock Text="Claude Code executable (blank = auto-detect)" FontSize="11" Opacity="0.7"/>
+        <TextBox x:Name="ClaudeCliPathBox"/>
+        <TextBlock x:Name="CliStatus" FontSize="11" Margin="0,2,0,0"/>
+        <TextBlock FontSize="11" Opacity="0.6" TextWrapping="Wrap"
+                   Text="Suggestions reuse your existing Claude Code sign-in, so no API key is needed. Run Secretary.App.exe --selftest-extract to see the exact command and raw response."/>
+      </StackPanel>
 
         <Separator/>
         <TextBlock Text="Startup" FontWeight="SemiBold" FontSize="14"/>
