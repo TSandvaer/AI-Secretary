@@ -1,0 +1,95 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Secretary.App.Views.SettingsWindow"
+        Title="Secretary — Settings"
+        Width="640" Height="720"
+        MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterScreen"
+        CanResize="True">
+
+  <!--
+    Two rows, not one scrolling column: the action buttons live in row 1, OUTSIDE the
+    ScrollViewer, so Save is always on screen. Previously everything including the footer sat
+    inside the scroll region, which meant that on first run — the one time a user MUST press
+    Save — the button was below the fold on a fixed-height window.
+  -->
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer Grid.Row="0" Padding="22,22,22,8">
+      <StackPanel Spacing="16">
+
+      <TextBlock Text="Vault" FontWeight="SemiBold" FontSize="14"/>
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="Obsidian vault root" FontSize="11" Opacity="0.7"/>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Grid.Column="0" x:Name="VaultRootBox"/>
+          <Button Grid.Column="1" Content="Browse…" Click="OnBrowseVault" Margin="8,0,0,0"/>
+        </Grid>
+        <TextBlock x:Name="VaultStatus" FontSize="11" Margin="0,2,0,0"/>
+      </StackPanel>
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="Daily notes folder (relative to the vault)" FontSize="11" Opacity="0.7"/>
+        <TextBox x:Name="DailyFolderBox"/>
+        <TextBlock x:Name="DailyPreview" FontSize="11" Opacity="0.6"/>
+      </StackPanel>
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="Independent notes folder (blank = vault root)" FontSize="11" Opacity="0.7"/>
+        <TextBox x:Name="IndependentFolderBox"/>
+      </StackPanel>
+
+      <Separator/>
+      <TextBlock Text="Shortcut" FontWeight="SemiBold" FontSize="14"/>
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="Global hotkey" FontSize="11" Opacity="0.7"/>
+        <TextBox x:Name="HotkeyBox"/>
+        <TextBlock x:Name="HotkeyStatus" FontSize="11" Margin="0,2,0,0"/>
+        <TextBlock Text="Modifiers: Ctrl, Alt, Shift, Win. Example: Ctrl+Alt+N"
+                   FontSize="11" Opacity="0.6"/>
+      </StackPanel>
+
+      <Separator/>
+      <TextBlock Text="Capture" FontWeight="SemiBold" FontSize="14"/>
+
+      <CheckBox x:Name="EnableCaptureBox" Content="Offer &quot;detail from current screen&quot;"/>
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="What a capture covers" FontSize="11" Opacity="0.7"/>
+        <ComboBox x:Name="CaptureScopeBox" HorizontalAlignment="Stretch">
+          <ComboBoxItem Content="Whole monitor"/>
+          <ComboBoxItem Content="Focused window only"/>
+        </ComboBox>
+        <TextBlock x:Name="CaptureScopeHint" FontSize="11" Opacity="0.6" TextWrapping="Wrap"/>
+      </StackPanel>
+      <CheckBox x:Name="ClipboardHistoryBox"
+                Content="Use Windows clipboard history (Win+V) instead of the current clipboard"/>
+      <TextBlock x:Name="ClipboardHistoryStatus" FontSize="11" Opacity="0.7" TextWrapping="Wrap"/>
+
+      <Border Background="#20FFAA00" CornerRadius="6" Padding="12">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Captures never leave this machine in this version."
+                     FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock FontSize="11" TextWrapping="Wrap" Opacity="0.85"
+                     Text="Screenshots are shown in the modal for reference and then discarded. Sending them to an AI model is a separate, later step that stays off until it is explicitly enabled."/>
+        </StackPanel>
+      </Border>
+
+        <Separator/>
+        <TextBlock Text="Startup" FontWeight="SemiBold" FontSize="14"/>
+        <CheckBox x:Name="RunAtStartupBox" Content="Start Secretary when I log in"/>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Pinned footer — never scrolls away. -->
+    <Border Grid.Row="1" Background="#18191B" BorderBrush="#33383E"
+            BorderThickness="0,1,0,0" Padding="22,14">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Grid.Column="0" x:Name="SaveStatus" VerticalAlignment="Center" FontSize="11"/>
+        <Button Grid.Column="1" Content="Close" Click="OnClose" Margin="0,0,8,0" Padding="16,7"/>
+        <Button Grid.Column="2" Content="Save  (Enter)" Click="OnSave" IsDefault="True" Padding="16,7"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

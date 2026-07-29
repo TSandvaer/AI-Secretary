@@ -1,0 +1,21 @@
+# Normalise line endings so a clone on another platform doesn't show every file as modified.
+# Text files are stored LF in the repository and checked out native.
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.sln     text eol=crlf
+*.axaml   text
+*.json    text
+*.md      text
+*.manifest text
+*.gitattributes text
+*.gitignore text
+
+# Binary — never touch these.
+*.ico     binary
+*.png     binary
+*.jpg     binary
+*.dll     binary
+*.exe     binary
+*.snk     binary

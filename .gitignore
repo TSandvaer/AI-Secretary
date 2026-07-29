@@ -1,0 +1,30 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+publish/
+*.user
+*.suo
+
+# Rider / VS / VS Code
+.vs/
+.idea/
+.vscode/
+
+# Test + coverage output
+[Tt]est[Rr]esult*/
+coverage*.xml
+*.trx
+
+# Claude Code working state.
+# Excluded deliberately, not incidentally: the working-state files record absolute vault paths,
+# machine specifics and notes about whatever happened to be on screen. None of that belongs in a
+# shared history.
+.claude/
+
+# OS noise
+Thumbs.db
+desktop.ini
+.DS_Store
